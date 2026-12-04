@@ -1,0 +1,25 @@
+# Shared library vendored by saas-operator and marin3r. It ships no artifact, so
+# only the Go module is tracked: a bumped dependency here reaches both operators.
+# v0.x API families are gated from minor updates for the same reason as in the
+# operators: v0.33 -> v0.34 is a breaking jump that must be deliberate.
+version: 2
+
+updates:
+  - package-ecosystem: gomod
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      patch:
+        patterns: ["*"]
+        update-types: ["patch"]
+      minor:
+        patterns: ["*"]
+        update-types: ["minor"]
+    ignore:
+      - dependency-name: "k8s.io/*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "sigs.k8s.io/controller-runtime"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
