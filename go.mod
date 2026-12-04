@@ -8,12 +8,12 @@ require (
 	github.com/google/go-cmp v0.7.0
 	github.com/goombaio/namegenerator v0.0.0-20181006234301-989e774b106e
 	github.com/nsf/jsondiff v0.0.0-20260207060731-8e8d90c4c0ac
-	github.com/ohler55/ojg v1.28.7
+	github.com/ohler55/ojg v1.28.10
 	github.com/onsi/ginkgo/v2 v2.33.1
 	github.com/onsi/gomega v1.44.0
-	k8s.io/api v0.33.9
-	k8s.io/apimachinery v0.33.9
-	k8s.io/client-go v0.33.9
+	k8s.io/api v0.33.13
+	k8s.io/apimachinery v0.33.13
+	k8s.io/client-go v0.33.13
 	k8s.io/utils v0.0.0-20251002143259-bc988d571ff4
 	sigs.k8s.io/controller-runtime v0.21.0
 )
