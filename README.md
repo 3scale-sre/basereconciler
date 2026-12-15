@@ -286,3 +286,29 @@ There is also the option to pass custom status reconciliation code in case the c
 	}
 [...]
 ```
+
+## Releasing
+
+Releases are cut by CI, not by hand. Merging a pull request to `main` tags the
+merge commit and publishes a GitHub release. The tag is the only thing that makes
+new code visible to the consumers of this module (`saas-operator`, `marin3r`):
+the Go module proxy indexes tags only, and Dependabot resolves Go versions with
+`go list -m -versions`, so a commit that reaches `main` without a tag is never
+offered to anybody.
+
+The bump level comes from a label on the pull request:
+
+| Label | Tag created | Use for |
+| --- | --- | --- |
+| `release/patch`, or no label | `vX.Y.Z+1` | bug fixes, dependency bumps, anything that leaves the API alone |
+| `release/minor` | `vX.Y+1.0` | new API, and **breaking changes while the module is still `v0.x`** |
+| `release/major` | `vX+1.0.0` | the first release of a new major line |
+| `release/skip` | none | docs-only, CI-only or otherwise non-shipping merges |
+
+When several labels are present, `release/skip` wins, then the largest bump.
+Minor and major tags are deliberate: consumers gate this module to patch updates
+in their `Dependabot` configuration, so a patch merge reaches them on their next
+scheduled run while a minor or major needs a human to bump it.
+
+Tags are lightweight, unsigned, and created with the workflow's `GITHUB_TOKEN`,
+so they do not trigger other workflows in this repository.

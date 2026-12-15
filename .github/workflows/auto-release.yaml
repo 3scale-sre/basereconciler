@@ -1,0 +1,85 @@
+name: auto-release
+
+# Merging to main tags a release. The tag is the only thing that makes new code
+# visible to the consumers of this module: the Go module proxy indexes tags
+# only, and Dependabot resolves Go versions with `go list -m -versions`, so a
+# commit that reaches main without a tag is never offered to saas-operator or
+# marin3r.
+#
+# The bump level comes from the `release/*` label on the pull request and
+# defaults to patch; `release/skip` suppresses the tag for merges that ship no
+# code. See the Releasing section of the README.
+#
+# The tag is created with GITHUB_TOKEN, which does not trigger other workflows.
+# If a tag-triggered workflow is ever added here, tag with an app token instead.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+# Releases are serialised so that two merges landing together cannot compute the
+# same version. Queued runs are not cancelled: an intermediate merge whose run is
+# dropped still lands inside the next tag, because it is an ancestor of main.
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve release version
+        id: version
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          version=$(hack/next-release-version.sh --labels "$LABELS")
+          echo "resolved version: $version"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+
+      - name: Tag and publish the release
+        if: steps.version.outputs.version != 'skip'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          TARGET: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z $TARGET ]]; then
+            echo "::error::the merged pull request has no merge commit to tag"
+            exit 1
+          fi
+          git fetch --tags --force origin main
+          if ! git merge-base --is-ancestor "$TARGET" origin/main; then
+            echo "::error::$TARGET is not on main; refusing to tag code that is not released"
+            exit 1
+          fi
+
+          # The version is recomputed on every attempt: a tag for it may have
+          # appeared since the previous step if the runs are interleaved.
+          for attempt in 1 2 3; do
+            version=$(hack/next-release-version.sh --labels "$LABELS")
+            if gh release create "$version" --target "$TARGET" --title "$version" --generate-notes; then
+              echo "released $version at $TARGET"
+              exit 0
+            fi
+            echo "::warning::could not create $version (attempt $attempt)"
+            git fetch --tags --force origin main
+            sleep 5
+          done
+
+          echo "::error::could not tag $TARGET after 3 attempts"
+          exit 1
